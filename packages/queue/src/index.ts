@@ -192,8 +192,10 @@ export class RabbitMqQueue implements JobQueueLike, QueueList {
     const j = this.local.get(id); if (!j) return null;
     touch(j, j.attempts >= j.maxAttempts ? 'dead' : 'pending', error);
     const msg = this.deliveries.get(id); const ch = await this.ensure();
-    if (msg) { if (j.status === 'dead') ch.ack(msg); else ch.nack(msg, true); this.deliveries.delete(id); }
-    else if (j.status === 'pending') ch.sendToQueue(this.queueName(), Buffer.from(JSON.stringify(j)));
+    // Ack the delivered copy and re-publish the updated job so attempts/status survive redelivery
+    // (a plain nack-requeue would redeliver the stale serialized payload).
+    if (msg) { ch.ack(msg); this.deliveries.delete(id); }
+    if (j.status === 'pending') ch.sendToQueue(this.queueName(), Buffer.from(JSON.stringify(j)));
     return j.status === 'dead' ? null : j;
   }
   async deadLetter(id: string, error?: string): Promise<void> {
