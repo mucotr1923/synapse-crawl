@@ -209,9 +209,15 @@ importers:
       '@synapsecrawl/fetchers':
         specifier: workspace:*
         version: link:../fetchers
+      '@synapsecrawl/heal':
+        specifier: workspace:*
+        version: link:../heal
       '@synapsecrawl/policy':
         specifier: workspace:*
         version: link:../policy
+      '@synapsecrawl/semantic':
+        specifier: workspace:*
+        version: link:../semantic
       '@synapsecrawl/skills':
         specifier: workspace:*
         version: link:../skills
@@ -257,6 +263,18 @@ importers:
       '@synapsecrawl/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/semantic:
+    dependencies:
+      '@synapsecrawl/core':
+        specifier: workspace:*
+        version: link:../core
+      '@synapsecrawl/extract':
+        specifier: workspace:*
+        version: link:../extract
+      cheerio:
+        specifier: ^1.1.0
+        version: 1.2.0
 
   packages/skills:
     dependencies:

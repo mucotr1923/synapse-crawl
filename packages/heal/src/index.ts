@@ -192,3 +192,32 @@ export class SelectorHistory {
 export function fingerprintToRecord(fp: ElementFingerprint): DataRecord {
   return { tag: fp.tag, id: fp.id, classes: fp.classes, attrs: fp.attrs, text: fp.text, ancestorTags: fp.ancestorTags, siblingIndex: fp.siblingIndex, dataType: fp.dataType };
 }
+
+export interface SelectorFieldLike { selector: string; attr?: string; many?: boolean; transform?: string }
+export interface HealSelectorsResult {
+  fields: Record<string, SelectorFieldLike>;
+  proposals: Array<{ field: string; proposal: HealProposal }>;
+  skipped: string[];
+}
+export function healSelectors(
+  html: string,
+  fields: Record<string, SelectorFieldLike>,
+  fingerprints: Record<string, ElementFingerprint>,
+  engine: HealEngine = new HealEngine(),
+): HealSelectorsResult {
+  const $ = cheerio.load(html);
+  const out: Record<string, SelectorFieldLike> = { ...fields };
+  const proposals: Array<{ field: string; proposal: HealProposal }> = [];
+  const skipped: string[] = [];
+  for (const [field, cfg] of Object.entries(fields)) {
+    if ($(cfg.selector).length > 0) continue;
+    const fp = fingerprints[field];
+    if (!fp) { skipped.push(field); continue; }
+    try {
+      const proposal = engine.suggest(html, fp);
+      proposals.push({ field, proposal });
+      out[field] = { ...cfg, selector: proposal.selector };
+    } catch { skipped.push(field); }
+  }
+  return { fields: out, proposals, skipped };
+}

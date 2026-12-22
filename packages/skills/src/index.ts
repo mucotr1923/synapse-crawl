@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
-import { VERSION, type DataRecord, type ExtractedRecord, type FieldProvenance, type JsonSchema, type PageSnapshot, type Provenance } from '@synapsecrawl/core';
-import { JsonLdExtractor, TableExtractor, extractDeterministic, makeRecord, transformValue, type SelectorFields } from '@synapsecrawl/extract';
+import { VERSION, validateAgainstSchema, type DataRecord, type ExtractedRecord, type FieldProvenance, type JsonSchema, type PageSnapshot, type Provenance } from '@synapsecrawl/core';
+import { JsonLdExtractor, TableExtractor, extractDeterministic, makeRecord, mergeRecords, transformValue, type SelectorFields } from '@synapsecrawl/extract';
 import type { SemanticExtractorLike } from './pipeline-types.js';
 
 export interface SkillMatch {
@@ -188,10 +188,16 @@ export async function extractWithSkills(snapshot: PageSnapshot, options: Extract
     ? skillRecords
     : extractDeterministic(snapshot, { schema: options.schema, fields: options.fields, schemaName: options.schemaName });
   if (options.semantic && options.schema) {
-    const needsSemantic = records.length === 0;
-    if (needsSemantic) {
-      const semanticRecords = await options.semantic.extract(snapshot, options.schema);
-      if (semanticRecords.length) records = semanticRecords;
+    const primaryInvalid = records.length > 0 && !validateAgainstSchema(records[0].data, options.schema).valid;
+    if (records.length === 0 || primaryInvalid) {
+      try {
+        const semanticRecords = await options.semantic.extract(snapshot, options.schema);
+        if (semanticRecords.length) {
+          records = records.length ? [mergeRecords(records[0], semanticRecords[0])] : semanticRecords;
+        }
+      } catch (err) {
+        if (records.length === 0) throw err;
+      }
     }
   }
   return records;

@@ -21,7 +21,9 @@
     "@synapsecrawl/fetchers": "workspace:*",
     "@synapsecrawl/extract": "workspace:*",
     "@synapsecrawl/storage": "workspace:*",
-    "@synapsecrawl/skills": "workspace:*"
+    "@synapsecrawl/skills": "workspace:*",
+    "@synapsecrawl/semantic": "workspace:*",
+    "@synapsecrawl/heal": "workspace:*"
   },
   "bin": {
     "synapse": "./dist/index.js"

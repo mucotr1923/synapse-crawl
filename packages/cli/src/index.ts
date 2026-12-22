@@ -3,7 +3,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { BlockedError, CrawlService, PolicyDeniedError, VERSION, validateAgainstSchema, type DataRecord, type ExtractedRecord, type Fetcher, type JsonSchema } from '@synapsecrawl/core';
 import { DEFAULT_USER_AGENT, RobotsPolicyEngine } from '@synapsecrawl/policy';
 import { EscalatingFetcher, HttpFetcher, PlaywrightFetcher } from '@synapsecrawl/fetchers';
-import { extractDeterministic } from '@synapsecrawl/extract';
+import { extractDeterministic, fieldsFromSchema, type SelectorFields } from '@synapsecrawl/extract';
+import { MemorySemanticCache, SemanticExtractor, llmProviderFromEnv } from '@synapsecrawl/semantic';
+import { HealEngine, healSelectors, type ElementFingerprint } from '@synapsecrawl/heal';
 import { defaultSkillRegistry, extractWithSkills } from '@synapsecrawl/skills';
 import { SqliteStore, exportRecords, type ExportFormat } from '@synapsecrawl/storage';
 
@@ -63,7 +65,19 @@ async function cmdExtract(args: Args): Promise<number> {
   const run = await store.createRun(url, { command: 'extract' });
   try {
     const { snapshot } = await guardedFetch(args, url);
-    const records: ExtractedRecord[] = await extractWithSkills(snapshot, { schema, skillId: flag(args, 'skill') });
+    let fields: SelectorFields | undefined = schema ? fieldsFromSchema(schema) : undefined;
+    const fingerprintsPath = flag(args, 'fingerprints');
+    if (has(args, 'heal') && fingerprintsPath && fields) {
+      const fingerprints = JSON.parse(readFileSync(fingerprintsPath, 'utf8')) as Record<string, ElementFingerprint>;
+      const healed = healSelectors(snapshot.html, fields, fingerprints, new HealEngine());
+      fields = healed.fields as SelectorFields;
+      const proposals = healed.proposals.map(({ field, proposal }) => ({ field, selector: proposal.selector, confidence: proposal.confidence, text: proposal.text, mode: proposal.mode }));
+      const healOut = flag(args, 'heal-out');
+      if (healOut) writeFileSync(healOut, JSON.stringify(proposals, null, 2) + '\n');
+      else if (proposals.length) console.error(`healed selectors (shadow proposals): ${proposals.map((p) => `${p.field}=${p.selector} (${p.confidence})`).join(', ')}`);
+    }
+    const semantic = has(args, 'semantic') ? new SemanticExtractor(llmProviderFromEnv(flag(args, 'llm'), flag(args, 'model')), { cache: new MemorySemanticCache() }) : undefined;
+    const records: ExtractedRecord[] = await extractWithSkills(snapshot, { schema, skillId: flag(args, 'skill'), fields, semantic });
     if (records.length === 0) { await store.finishRun(run.id, 'extraction-miss'); console.error('no structured data extracted'); return 2; }
     const validation = schema ? validateAgainstSchema(records[0].data, schema) : { valid: true, errors: [] as string[] };
     for (const r of records) await store.saveRecord(r);
@@ -105,7 +119,7 @@ async function cmdCrawl(args: Args): Promise<number> {
 function help(): void {
   process.stdout.write(`SynapseCrawl ${VERSION}
 usage:
-  synapse extract <url> [--schema file] [--format json|ndjson|csv] [--out file] [--db path] [--browser] [--ignore-robots] [--all] [--skill id]
+  synapse extract <url> [--schema file] [--format json|ndjson|csv] [--out file] [--db path] [--browser] [--ignore-robots] [--all] [--skill id] [--semantic] [--llm openai|anthropic|ollama] [--model name] [--heal --fingerprints file] [--heal-out file]
   synapse crawl <url> [--max-pages n] [--max-depth n] [--db path] [--browser] [--ignore-robots]
   synapse skills list
   synapse extract <url> --skill product|article|table
