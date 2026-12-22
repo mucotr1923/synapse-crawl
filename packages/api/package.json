@@ -1,0 +1,19 @@
+{
+  "name": "@synapsecrawl/api",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Thin Fastify API over SynapseCrawl services",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "scripts": { "build": "tsc -p tsconfig.json", "typecheck": "tsc -p tsconfig.json --noEmit" },
+  "dependencies": {
+    "@synapsecrawl/core": "workspace:*",
+    "@synapsecrawl/fetchers": "workspace:*",
+    "@synapsecrawl/policy": "workspace:*",
+    "@synapsecrawl/semantic": "workspace:*",
+    "@synapsecrawl/skills": "workspace:*",
+    "@synapsecrawl/storage": "workspace:*",
+    "fastify": "^5.2.0"
+  }
+}

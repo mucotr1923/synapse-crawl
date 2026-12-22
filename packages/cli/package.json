@@ -23,7 +23,9 @@
     "@synapsecrawl/storage": "workspace:*",
     "@synapsecrawl/skills": "workspace:*",
     "@synapsecrawl/semantic": "workspace:*",
-    "@synapsecrawl/heal": "workspace:*"
+    "@synapsecrawl/heal": "workspace:*",
+    "@synapsecrawl/queue": "workspace:*",
+    "@synapsecrawl/api": "workspace:*"
   },
   "bin": {
     "synapse": "./dist/index.js"

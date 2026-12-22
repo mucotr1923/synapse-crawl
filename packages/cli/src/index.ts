@@ -8,6 +8,8 @@ import { MemorySemanticCache, SemanticExtractor, llmProviderFromEnv } from '@syn
 import { HealEngine, healSelectors, type ElementFingerprint } from '@synapsecrawl/heal';
 import { defaultSkillRegistry, extractWithSkills } from '@synapsecrawl/skills';
 import { SqliteStore, exportRecords, type ExportFormat } from '@synapsecrawl/storage';
+import { createQueue, type QueueKind } from '@synapsecrawl/queue';
+import { serveCommand } from './serve.js';
 
 interface Args { positional: string[]; flags: Map<string, string | true>; }
 
@@ -102,9 +104,12 @@ async function cmdCrawl(args: Args): Promise<number> {
   const run = await store.createRun(url, { command: 'crawl' });
   try {
     const policy = new RobotsPolicyEngine({ userAgent: DEFAULT_USER_AGENT, respectRobots: !has(args, 'ignore-robots') });
+    const schema = loadSchema(flag(args, 'schema'));
+    const queueKind = flag(args, 'queue') as QueueKind | undefined;
+    const queue = queueKind ? createQueue(queueKind, { sqlitePath: flag(args, 'queue-db') ?? ':memory:', redisUrl: flag(args, 'redis-url'), amqpUrl: flag(args, 'amqp-url'), natsUrl: flag(args, 'nats-url') }) : undefined;
     const service = new CrawlService({
-      fetcher: buildFetcher(args), policy, store, userAgent: DEFAULT_USER_AGENT,
-      extractPage: async (snapshot) => extractDeterministic(snapshot),
+      fetcher: buildFetcher(args), policy, store, userAgent: DEFAULT_USER_AGENT, queue,
+      extractPage: async (snapshot) => extractWithSkills(snapshot, { schema, skillId: flag(args, 'skill') }),
     });
     const summary = await service.crawl(url, {
       maxPages: Number(flag(args, 'max-pages') ?? 10),
@@ -116,11 +121,26 @@ async function cmdCrawl(args: Args): Promise<number> {
   } finally { store.close(); }
 }
 
+async function cmdServe(args: Args): Promise<number> {
+  const handle = await serveCommand({
+    port: Number(flag(args, 'port') ?? 8787), host: flag(args, 'host') ?? '127.0.0.1',
+    db: flag(args, 'db') ?? '.synapse.db', dashboard: flag(args, 'dashboard'),
+    browser: has(args, 'browser'), cdp: flag(args, 'cdp'), ignoreRobots: has(args, 'ignore-robots'),
+    queueKind: (flag(args, 'queue') ?? 'memory') as QueueKind, queueDb: flag(args, 'queue-db'),
+    redisUrl: flag(args, 'redis-url'), amqpUrl: flag(args, 'amqp-url'), natsUrl: flag(args, 'nats-url'),
+  });
+  process.stdout.write(`SynapseCrawl API + dashboard listening at ${handle.url}\n`);
+  const shutdown = async () => { await handle.close(); process.exit(0); };
+  process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
+  return new Promise<number>(() => { /* runs until SIGINT/SIGTERM */ });
+}
+
 function help(): void {
   process.stdout.write(`SynapseCrawl ${VERSION}
 usage:
   synapse extract <url> [--schema file] [--format json|ndjson|csv] [--out file] [--db path] [--browser] [--ignore-robots] [--all] [--skill id] [--semantic] [--llm openai|anthropic|ollama] [--model name] [--heal --fingerprints file] [--heal-out file]
-  synapse crawl <url> [--max-pages n] [--max-depth n] [--db path] [--browser] [--ignore-robots]
+  synapse crawl <url> [--max-pages n] [--max-depth n] [--db path] [--browser] [--ignore-robots] [--schema file] [--skill id] [--queue memory|sqlite|redis|rabbitmq|nats]
+  synapse serve [--port 8787] [--host 127.0.0.1] [--db path] [--dashboard dir] [--browser] [--cdp endpoint] [--ignore-robots] [--queue memory|sqlite|redis|rabbitmq|nats] [--queue-db path]
   synapse skills list
   synapse extract <url> --skill product|article|table
   synapse --help
@@ -142,6 +162,7 @@ async function main(): Promise<number> {
   if (cmd === 'extract') return cmdExtract(args);
   if (cmd === 'crawl') return cmdCrawl(args);
   if (cmd === 'skills') return cmdSkills(args);
+  if (cmd === 'serve') return cmdServe(args);
   console.error(`unknown command: ${cmd}`);
   help();
   return 2;
