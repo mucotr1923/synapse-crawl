@@ -4,6 +4,7 @@ import { BlockedError, CrawlService, PolicyDeniedError, VERSION, validateAgainst
 import { DEFAULT_USER_AGENT, RobotsPolicyEngine } from '@synapsecrawl/policy';
 import { EscalatingFetcher, HttpFetcher, PlaywrightFetcher } from '@synapsecrawl/fetchers';
 import { extractDeterministic } from '@synapsecrawl/extract';
+import { defaultSkillRegistry, extractWithSkills } from '@synapsecrawl/skills';
 import { SqliteStore, exportRecords, type ExportFormat } from '@synapsecrawl/storage';
 
 interface Args { positional: string[]; flags: Map<string, string | true>; }
@@ -62,7 +63,7 @@ async function cmdExtract(args: Args): Promise<number> {
   const run = await store.createRun(url, { command: 'extract' });
   try {
     const { snapshot } = await guardedFetch(args, url);
-    const records: ExtractedRecord[] = extractDeterministic(snapshot, { schema });
+    const records: ExtractedRecord[] = await extractWithSkills(snapshot, { schema, skillId: flag(args, 'skill') });
     if (records.length === 0) { await store.finishRun(run.id, 'extraction-miss'); console.error('no structured data extracted'); return 2; }
     const validation = schema ? validateAgainstSchema(records[0].data, schema) : { valid: true, errors: [] as string[] };
     for (const r of records) await store.saveRecord(r);
@@ -104,10 +105,20 @@ async function cmdCrawl(args: Args): Promise<number> {
 function help(): void {
   process.stdout.write(`SynapseCrawl ${VERSION}
 usage:
-  synapse extract <url> [--schema file] [--format json|ndjson|csv] [--out file] [--db path] [--browser] [--ignore-robots] [--all]
+  synapse extract <url> [--schema file] [--format json|ndjson|csv] [--out file] [--db path] [--browser] [--ignore-robots] [--all] [--skill id]
   synapse crawl <url> [--max-pages n] [--max-depth n] [--db path] [--browser] [--ignore-robots]
+  synapse skills list
+  synapse extract <url> --skill product|article|table
   synapse --help
 `);
+}
+
+function cmdSkills(args: Args): number {
+  const sub = args.positional[1] ?? 'list';
+  if (sub !== 'list') { console.error('usage: synapse skills list'); return 2; }
+  const registry = defaultSkillRegistry();
+  process.stdout.write(JSON.stringify(registry.list(), null, 2) + '\n');
+  return 0;
 }
 
 async function main(): Promise<number> {
@@ -116,6 +127,7 @@ async function main(): Promise<number> {
   if (cmd === 'help' || cmd === '--help' || cmd === '-h' || has(args, 'help')) { help(); return 0; }
   if (cmd === 'extract') return cmdExtract(args);
   if (cmd === 'crawl') return cmdCrawl(args);
+  if (cmd === 'skills') return cmdSkills(args);
   console.error(`unknown command: ${cmd}`);
   help();
   return 2;

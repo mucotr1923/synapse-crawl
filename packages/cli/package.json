@@ -20,7 +20,8 @@
     "@synapsecrawl/policy": "workspace:*",
     "@synapsecrawl/fetchers": "workspace:*",
     "@synapsecrawl/extract": "workspace:*",
-    "@synapsecrawl/storage": "workspace:*"
+    "@synapsecrawl/storage": "workspace:*",
+    "@synapsecrawl/skills": "workspace:*"
   },
   "bin": {
     "synapse": "./dist/index.js"

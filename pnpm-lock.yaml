@@ -212,6 +212,9 @@ importers:
       '@synapsecrawl/policy':
         specifier: workspace:*
         version: link:../policy
+      '@synapsecrawl/skills':
+        specifier: workspace:*
+        version: link:../skills
       '@synapsecrawl/storage':
         specifier: workspace:*
         version: link:../storage
@@ -240,11 +243,32 @@ importers:
         specifier: ^1.54.0
         version: 1.66.1
 
+  packages/heal:
+    dependencies:
+      '@synapsecrawl/core':
+        specifier: workspace:*
+        version: link:../core
+      cheerio:
+        specifier: ^1.1.0
+        version: 1.2.0
+
   packages/policy:
     dependencies:
       '@synapsecrawl/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/skills:
+    dependencies:
+      '@synapsecrawl/core':
+        specifier: workspace:*
+        version: link:../core
+      '@synapsecrawl/extract':
+        specifier: workspace:*
+        version: link:../extract
+      cheerio:
+        specifier: ^1.1.0
+        version: 1.2.0
 
   packages/storage:
     dependencies:
