@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "title": "Product",
+  "required": ["name", "price"],
+  "properties": {
+    "name": { "type": "string" },
+    "price": { "type": ["number", "string"] },
+    "priceCurrency": { "type": "string" },
+    "ratingValue": { "type": ["number", "string"] },
+    "image": { "type": "string", "x-selector": "meta[property=\"og:image\"]", "x-attr": "content", "x-transform": "url" }
+  }
+}

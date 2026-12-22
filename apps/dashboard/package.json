@@ -1,0 +1,7 @@
+{
+  "name": "@synapsecrawl/dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SynapseCrawl dark dashboard (static, served by @synapsecrawl/api)"
+}
