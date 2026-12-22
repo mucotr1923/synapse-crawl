@@ -1,0 +1,22 @@
+{
+  "name": "@synapsecrawl/extract",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Deterministic extraction: JSON-LD, microdata, OpenGraph, tables, selectors",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@synapsecrawl/core": "workspace:*",
+    "cheerio": "^1.1.0"
+  }
+}

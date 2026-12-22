@@ -1,0 +1,28 @@
+{
+  "name": "@synapsecrawl/cli",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SynapseCrawl command line interface",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@synapsecrawl/core": "workspace:*",
+    "@synapsecrawl/policy": "workspace:*",
+    "@synapsecrawl/fetchers": "workspace:*",
+    "@synapsecrawl/extract": "workspace:*",
+    "@synapsecrawl/storage": "workspace:*"
+  },
+  "bin": {
+    "synapse": "./dist/index.js"
+  }
+}
